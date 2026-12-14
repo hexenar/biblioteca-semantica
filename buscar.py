@@ -87,6 +87,23 @@ def clave_pdf(ruta):
     return hashlib.sha1(f"{ruta.name}|{st.st_size}|{st.st_mtime_ns}".encode()).hexdigest()
 
 
+def una_fuente(recursos, vistos=None):
+    """Deja un solo /FontFile* por fuente, en memoria: algunos PDF de Cell Press lo traen doble y pypdf no los lee."""
+    vistos = set() if vistos is None else vistos
+    recursos = recursos.get_object() if recursos is not None else None
+    if not recursos or id(recursos) in vistos:
+        return
+    vistos.add(id(recursos))
+    fuentes = recursos["/Font"].get_object().values() if "/Font" in recursos else []
+    for f in (x.get_object() for x in fuentes):
+        for g in [f] + [x.get_object() for x in f.get("/DescendantFonts", [])]:
+            d = g["/FontDescriptor"].get_object() if "/FontDescriptor" in g else {}
+            for k in [k for k in ("/FontFile", "/FontFile2", "/FontFile3") if k in d][:-1]:
+                del d[k]
+    for x in (recursos["/XObject"].get_object().values() if "/XObject" in recursos else []):
+        una_fuente(x.get_object().get("/Resources"), vistos)
+
+
 def extraer(ruta, dir_texto, clave):
     """Texto por página, con caché. Un PDF ilegible devuelve páginas vacías: nunca aborta."""
     cache = dir_texto / f"{clave}.json"
@@ -100,6 +117,7 @@ def extraer(ruta, dir_texto, clave):
             raise ValueError("cifrado con contraseña")
         for n, pagina in enumerate(lector.pages):
             try:
+                una_fuente(pagina.get("/Resources"))
                 crudo = pagina.extract_text() or ""
             except Exception:
                 crudo = ""
@@ -306,21 +324,31 @@ def coincidencias(texto, consulta):
     return posiciones
 
 
+def nfc(nombre):
+    # macOS suele guardar los nombres descompuestos (NFD) y un CSV los trae compuestos, o al revés.
+    return unicodedata.normalize("NFC", nombre)
+
+
 def cargar_citas(ruta):
-    """CSV con columnas `archivo` y `cita_vancouver`; opcional."""
+    """CSV opcional con columnas `archivo`, `cita_vancouver` y, si se quiere, `aviso`
+    (p. ej. «RETIRADO, no citar»). Devuelve {archivo en NFC: (cita, aviso)}."""
     if not ruta:
         return {}
     citas = {}
     with open(ruta, encoding="utf-8-sig", newline="") as f:
         for fila in csv.DictReader(f):
-            archivo, cita = fila.get("archivo") or "", (fila.get("cita_vancouver") or "").strip()
-            if archivo and cita:
-                citas.setdefault(archivo, cita)
+            archivo = fila.get("archivo") or ""
+            cita, aviso = ((fila.get(c) or "").strip() for c in ("cita_vancouver", "aviso"))
+            if archivo and (cita or aviso):
+                citas.setdefault(nfc(archivo), (cita, aviso))
     return citas
 
 
-def mostrar(n, marcador, archivo, pagina, cita, extracto):
+def mostrar(n, marcador, archivo, pagina, citas, extracto):
+    cita, aviso = citas.get(nfc(archivo), ("", ""))
     print(f"{n:>2}. {marcador}  {archivo}  (p. {pagina})")
+    if aviso:
+        print(f"    ⚠ {aviso}")
     if cita:
         print(f"    {cita}")
     print(f"    «{extracto}»\n")
@@ -340,7 +368,7 @@ def cmd_buscar(consulta, k, cache, citas):
     q = Modelo(cache / "modelo")([texto_consulta(consulta)])[0]
     for n, (archivo, puntaje, i) in enumerate(agrupar(vecs @ q, frags, k), 1):
         f = frags[i]
-        mostrar(n, f"{puntaje:.3f}", archivo, f["pagina"], citas.get(archivo), recorte(f["texto"]))
+        mostrar(n, f"{puntaje:.3f}", archivo, f["pagina"], citas, recorte(f["texto"]))
 
 
 def cmd_grep(consulta, k, cache, citas):
@@ -366,7 +394,7 @@ def cmd_grep(consulta, k, cache, citas):
     if not resultados:
         print("Sin coincidencias literales.")
     for n, (total, archivo, pagina, extracto) in enumerate(resultados[:k], 1):
-        mostrar(n, f"{total} coinc.", archivo, pagina, citas.get(archivo), extracto)
+        mostrar(n, f"{total} coinc.", archivo, pagina, citas, extracto)
 
 
 def main(argv=None):
