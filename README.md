@@ -24,7 +24,7 @@ El modelo **no viene incluido**: se descarga aparte desde Hugging Face (~220 MB)
 | Variable | Para qué | Valor por defecto |
 |---|---|---|
 | `BIBLIOTECA_DIR` (o `--biblioteca`) | carpeta de PDFs a indexar (solo esa carpeta, sin subcarpetas) | ninguno: es obligatoria |
-| `BIBLIOTECA_CITAS` (o `--citas`) | CSV opcional con columnas `archivo` y `cita_vancouver` para mostrar la cita | ninguno |
+| `BIBLIOTECA_CITAS` (o `--citas`) | CSV opcional con columnas `archivo` y `cita_vancouver` para mostrar la cita; una columna `aviso`, si existe, sale con ⚠ junto al resultado (p. ej. «RETIRADO, no citar») | ninguno |
 | `BIBLIOTECA_CACHE` | índice, caché de texto y modelo | `~/.cache/biblioteca-semantica` |
 
 Ejemplo:
@@ -48,6 +48,9 @@ $PY buscar.py grep "fracción de eyección"   # literal, sin mayúsculas ni acen
 - Los PDFs cifrados o sin capa de texto (escaneados) quedan como «sin texto» y se listan al final.
   Los cifrados con AES necesitan además `pip install cryptography` (opcional); los que no se
   pudieron abrir se reintentan solos en la siguiente corrida de `indexar`.
+- Si un PDF queda «sin texto»: los escaneados necesitan OCR antes de indexarse; para un artículo que
+  está en PubMed Central, el texto completo de PMC sirve para cotejar cifras. El buscador no hace OCR.
+- Los nombres de archivo se comparan con el CSV normalizados (NFC), así que los acentos no rompen la cita.
 - Se ignoran los archivos con `.bak` en el nombre.
 
 Pruebas (no necesitan el modelo): `$PY -m unittest test_buscar.py`
@@ -63,5 +66,5 @@ splits it into overlapping chunks, embeds them with EmbeddingGemma 300M (ONNX, 4
 and ranks documents by their best chunk; `grep` gives a literal baseline (case- and accent-insensitive).
 Everything runs on your machine; the only network call is the one-time model download (~220 MB).
 Set `BIBLIOTECA_DIR` (required) and, optionally, `BIBLIOTECA_CITAS` (CSV with `archivo`,
-`cita_vancouver`) and `BIBLIOTECA_CACHE`; then run `buscar.py indexar`, `buscar.py buscar "query"`
+`cita_vancouver` and an optional `aviso` column shown as a ⚠ warning, e.g. a retracted paper) and `BIBLIOTECA_CACHE`; then run `buscar.py indexar`, `buscar.py buscar "query"`
 or `buscar.py grep "words"`. Indexing is incremental and resumable. Code: MIT. Model: Gemma terms.

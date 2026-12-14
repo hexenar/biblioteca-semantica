@@ -100,6 +100,40 @@ class TestGrep(unittest.TestCase):
         self.assertEqual(buscar.coincidencias("nada aquí", "lipoproteína"), [])
 
 
+class TestUnaFuente(unittest.TestCase):
+    def test_quita_el_fontfile_repetido(self):
+        from pypdf.generic import DictionaryObject as D, NameObject as N, NumberObject as I
+        desc = D({N("/FontFile"): I(1), N("/FontFile3"): I(2), N("/Flags"): I(4)})
+        fuente = D({N("/FontDescriptor"): desc})
+        interna = D({N("/FontDescriptor"): D({N("/FontFile"): I(1), N("/FontFile2"): I(2)})})
+        forma = D({N("/Resources"): D({N("/Font"): D({N("/F2"): interna})})})
+        buscar.una_fuente(D({N("/Font"): D({N("/F1"): fuente}), N("/XObject"): D({N("/X"): forma})}))
+        self.assertEqual(sorted(desc), ["/Flags", "/FontFile3"])
+        self.assertEqual(list(interna["/FontDescriptor"]), ["/FontFile2"])
+        buscar.una_fuente(None)  # página sin recursos
+
+
+class TestCitas(unittest.TestCase):
+    def test_nombre_con_acento_y_aviso(self):
+        import contextlib, io, unicodedata
+        with tempfile.TemporaryDirectory() as d:
+            csv_ = Path(d) / "indice.csv"
+            csv_.write_text("archivo,cita_vancouver,aviso\n"
+                            + unicodedata.normalize("NFC", "Peña 2026.pdf") + ",Peña J. Rev. 2026.,\"RETIRADO, no citar\"\n"
+                            "otro.pdf,Otro A. Rev. 2025.,\n", encoding="utf-8")
+            citas = buscar.cargar_citas(csv_)
+        salida = io.StringIO()
+        with contextlib.redirect_stdout(salida):
+            buscar.mostrar(1, "0.900", unicodedata.normalize("NFD", "Peña 2026.pdf"), 3, citas, "texto")
+            buscar.mostrar(2, "0.800", "otro.pdf", 1, citas, "texto")
+            buscar.mostrar(3, "0.700", "sin-fila.pdf", 1, citas, "texto")
+        lineas = salida.getvalue().splitlines()
+        self.assertIn("    ⚠ RETIRADO, no citar", lineas)
+        self.assertIn("    Peña J. Rev. 2026.", lineas)
+        self.assertIn("    Otro A. Rev. 2025.", lineas)
+        self.assertEqual(sum("⚠" in l for l in lineas), 1)
+
+
 class TestAgrupar(unittest.TestCase):
     def test_puntaje_maximo_por_documento(self):
         frags = [{"archivo": "a.pdf", "pagina": 1}, {"archivo": "b.pdf", "pagina": 1},
