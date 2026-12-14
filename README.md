@@ -8,6 +8,18 @@ Incluye una búsqueda literal (`grep`) como línea base para comparar.
 
 Todo corre en tu máquina. La única llamada de red es la descarga del modelo, la primera vez.
 
+## Novedades · v1.1.0 (14-dic-2026)
+
+- **`ambos`**: nuevo subcomando que corre la búsqueda por significado y la literal y lista primero lo que sale en las dos.
+- **Columna `aviso`** (opcional) en el CSV de citas: sale con ⚠ junto al resultado, p. ej. para marcar un artículo retirado.
+- **Nombres con acento**: ya no se quedan sin cita cuando el disco y el CSV los guardan de forma distinta.
+- **PDF con fuente doble** (algunos de Cell Press): ahora sí se extrae su texto.
+
+Para actualizar basta con reemplazar `buscar.py`; el índice ya creado sigue sirviendo. Un PDF que antes quedó
+«sin texto» no se reintenta solo: haz `touch archivo.pdf` y vuelve a correr `indexar`.
+
+*What's new: `ambos` subcommand (semantic + literal together), optional `aviso` warning column, accent-safe file names, PDFs with duplicated font files now readable. Replace `buscar.py`; the existing index still works.*
+
 ## Instalación
 
 ```bash
