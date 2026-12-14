@@ -134,6 +134,20 @@ class TestCitas(unittest.TestCase):
         self.assertEqual(sum("⚠" in l for l in lineas), 1)
 
 
+class TestCombinar(unittest.TestCase):
+    def test_primero_lo_que_sale_en_ambas(self):
+        sem = [("a.pdf", 0.9, 1, "ea"), ("b.pdf", 0.8, 2, "eb"), ("c.pdf", 0.7, 3, "ec")]
+        lit = [(5, "d.pdf", 4, "ld"), (3, "b.pdf", 9, "lb"), (1, "e.pdf", 1, "le"), (1, "f.pdf", 1, "lf")]
+        filas = buscar.combinar(sem, lit, k=2)
+        self.assertEqual([(m, a) for m, a, _, _ in filas], [
+            ("0.800 + 3 coinc.", "b.pdf"), ("0.900", "a.pdf"), ("0.700", "c.pdf"),
+            ("5 coinc.", "d.pdf"), ("1 coinc.", "e.pdf")])
+        self.assertEqual(filas[0][2:], (2, "eb"))  # de lo que sale en ambas se muestra el fragmento semántico
+
+    def test_sin_literales(self):
+        self.assertEqual(buscar.combinar([("a.pdf", 0.5, 1, "x")], [], 10), [("0.500", "a.pdf", 1, "x")])
+
+
 class TestAgrupar(unittest.TestCase):
     def test_puntaje_maximo_por_documento(self):
         frags = [{"archivo": "a.pdf", "pagina": 1}, {"archivo": "b.pdf", "pagina": 1},

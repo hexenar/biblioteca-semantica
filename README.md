@@ -42,6 +42,7 @@ $PY buscar.py indexar                 # incremental: solo PDFs nuevos o cambiado
 $PY buscar.py indexar --limite 20     # prueba con los primeros 20 en orden alfabético
 $PY buscar.py buscar "insuficiencia cardiaca con fracción de eyección levemente reducida" -k 10
 $PY buscar.py grep "fracción de eyección"   # literal, sin mayúsculas ni acentos
+$PY buscar.py ambos "fracción de eyección levemente reducida"   # las dos: primero lo que sale en ambas
 ```
 
 - `indexar` guarda cada 20 PDFs; si lo cortas con Ctrl-C, lo hecho queda y la siguiente corrida sigue.
@@ -67,4 +68,4 @@ and ranks documents by their best chunk; `grep` gives a literal baseline (case- 
 Everything runs on your machine; the only network call is the one-time model download (~220 MB).
 Set `BIBLIOTECA_DIR` (required) and, optionally, `BIBLIOTECA_CITAS` (CSV with `archivo`,
 `cita_vancouver` and an optional `aviso` column shown as a ⚠ warning, e.g. a retracted paper) and `BIBLIOTECA_CACHE`; then run `buscar.py indexar`, `buscar.py buscar "query"`
-or `buscar.py grep "words"`. Indexing is incremental and resumable. Code: MIT. Model: Gemma terms.
+`buscar.py grep "words"` or `buscar.py ambos "query"` (both; documents found by both come first). Indexing is incremental and resumable. Code: MIT. Model: Gemma terms.

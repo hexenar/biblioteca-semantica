@@ -5,6 +5,7 @@ Uso:
   buscar.py indexar [--biblioteca DIR] [--limite N]
   buscar.py buscar "consulta" [-k 10] [--citas CSV]
   buscar.py grep "palabras" [-k 10] [--citas CSV]
+  buscar.py ambos "consulta" [-k 10] [--citas CSV]
 """
 import argparse
 import csv
@@ -360,18 +361,19 @@ def recorte(texto, centro=0, largo=200):
     return ("…" if inicio else "") + trozo + ("…" if inicio + largo < len(texto) else "")
 
 
-def cmd_buscar(consulta, k, cache, citas):
+def semantica(consulta, k, cache):
+    """[(archivo, puntaje, página, extracto)] de los k mejores documentos por significado."""
     _, dir_indice = rutas(cache)
     docs, frags, vecs = cargar_indice(dir_indice)
     if not frags:
         sys.exit("No hay índice: corre primero `buscar.py indexar`.")
     q = Modelo(cache / "modelo")([texto_consulta(consulta)])[0]
-    for n, (archivo, puntaje, i) in enumerate(agrupar(vecs @ q, frags, k), 1):
-        f = frags[i]
-        mostrar(n, f"{puntaje:.3f}", archivo, f["pagina"], citas, recorte(f["texto"]))
+    return [(archivo, puntaje, frags[i]["pagina"], recorte(frags[i]["texto"]))
+            for archivo, puntaje, i in agrupar(vecs @ q, frags, k)]
 
 
-def cmd_grep(consulta, k, cache, citas):
+def literal(consulta, cache):
+    """[(coincidencias, archivo, página, extracto)] de todos los documentos con la consulta literal."""
     dir_texto, dir_indice = rutas(cache)
     docs, _, _ = cargar_indice(dir_indice)
     if not docs:
@@ -391,10 +393,37 @@ def cmd_grep(consulta, k, cache, citas):
         if total:
             resultados.append((total, archivo, mejor[1], recorte(paginas[mejor[1] - 1], mejor[2])))
     resultados.sort(key=lambda r: (-r[0], r[1]))
+    return resultados
+
+
+def combinar(sem, lit, k):
+    """Junta las dos búsquedas: primero lo que sale en ambas, luego lo solo semántico y
+    al final lo solo literal (hasta k de cada grupo). Devuelve [(marcador, archivo, página, extracto)]."""
+    coinc = {archivo: total for total, archivo, _, _ in lit}
+    en_sem = {archivo for archivo, _, _, _ in sem}
+    ambas = [(f"{p:.3f} + {coinc[a]} coinc.", a, pag, ext) for a, p, pag, ext in sem if a in coinc]
+    solo_sem = [(f"{p:.3f}", a, pag, ext) for a, p, pag, ext in sem if a not in coinc]
+    solo_lit = [(f"{t} coinc.", a, pag, ext) for t, a, pag, ext in lit if a not in en_sem][:k]
+    return ambas + solo_sem + solo_lit
+
+
+def cmd_buscar(consulta, k, cache, citas):
+    for n, (archivo, puntaje, pagina, extracto) in enumerate(semantica(consulta, k, cache), 1):
+        mostrar(n, f"{puntaje:.3f}", archivo, pagina, citas, extracto)
+
+
+def cmd_grep(consulta, k, cache, citas):
+    resultados = literal(consulta, cache)
     if not resultados:
         print("Sin coincidencias literales.")
     for n, (total, archivo, pagina, extracto) in enumerate(resultados[:k], 1):
         mostrar(n, f"{total} coinc.", archivo, pagina, citas, extracto)
+
+
+def cmd_ambos(consulta, k, cache, citas):
+    filas = combinar(semantica(consulta, k, cache), literal(consulta, cache), k)
+    for n, (marcador, archivo, pagina, extracto) in enumerate(filas, 1):
+        mostrar(n, marcador, archivo, pagina, citas, extracto)
 
 
 def main(argv=None):
@@ -403,7 +432,8 @@ def main(argv=None):
     pi = sub.add_parser("indexar", help="indexa PDFs nuevos o cambiados")
     pi.add_argument("--biblioteca", help="carpeta de PDFs (o variable BIBLIOTECA_DIR)")
     pi.add_argument("--limite", type=int, help="procesa solo los primeros N PDFs en orden alfabético")
-    for nombre, ayuda in (("buscar", "búsqueda semántica"), ("grep", "búsqueda literal (línea base)")):
+    for nombre, ayuda in (("buscar", "búsqueda semántica"), ("grep", "búsqueda literal (línea base)"),
+                          ("ambos", "las dos juntas: primero lo que sale en ambas")):
         p = sub.add_parser(nombre, help=ayuda)
         p.add_argument("consulta")
         p.add_argument("-k", type=int, default=10)
@@ -424,7 +454,7 @@ def main(argv=None):
         print(f"Tiempo total: {r['segundos']:.1f} s · {r['frag_por_seg']:.2f} fragmentos/segundo")
     else:
         citas = cargar_citas(a.citas or os.environ.get("BIBLIOTECA_CITAS"))
-        (cmd_buscar if a.cmd == "buscar" else cmd_grep)(a.consulta, a.k, CACHE, citas)
+        {"buscar": cmd_buscar, "grep": cmd_grep, "ambos": cmd_ambos}[a.cmd](a.consulta, a.k, CACHE, citas)
 
 
 if __name__ == "__main__":
