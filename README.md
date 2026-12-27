@@ -1,3 +1,5 @@
+English: [README.en.md](README.en.md)
+
 # biblioteca-semantica
 
 Buscador semántico local para una carpeta de PDFs (pensado para artículos médicos).
@@ -17,8 +19,6 @@ Todo corre en tu máquina. La única llamada de red es la descarga del modelo, l
 
 Para actualizar basta con reemplazar `buscar.py`; el índice ya creado sigue sirviendo. Un PDF que antes quedó
 «sin texto» no se reintenta solo: haz `touch archivo.pdf` y vuelve a correr `indexar`.
-
-*What's new: `ambos` subcommand (semantic + literal together), optional `aviso` warning column, accent-safe file names, PDFs with duplicated font files now readable. Replace `buscar.py`; the existing index still works.*
 
 ## Instalación
 
@@ -71,13 +71,3 @@ Pruebas (no necesitan el modelo): `$PY -m unittest test_buscar.py`
 ## Licencia
 
 Código: MIT (ver `LICENSE`). Modelo: licencia Gemma, se descarga aparte.
-
-## In English
-
-Local semantic search over a folder of PDFs (built for medical papers). It extracts text per page,
-splits it into overlapping chunks, embeds them with EmbeddingGemma 300M (ONNX, 4-bit, CPU only)
-and ranks documents by their best chunk; `grep` gives a literal baseline (case- and accent-insensitive).
-Everything runs on your machine; the only network call is the one-time model download (~220 MB).
-Set `BIBLIOTECA_DIR` (required) and, optionally, `BIBLIOTECA_CITAS` (CSV with `archivo`,
-`cita_vancouver` and an optional `aviso` column shown as a ⚠ warning, e.g. a retracted paper) and `BIBLIOTECA_CACHE`; then run `buscar.py indexar`, `buscar.py buscar "query"`
-`buscar.py grep "words"` or `buscar.py ambos "query"` (both; documents found by both come first). Indexing is incremental and resumable. Code: MIT. Model: Gemma terms.
